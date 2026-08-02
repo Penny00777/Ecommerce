@@ -1,113 +1,95 @@
-🚀 Lumina E-Commerce
+#  Lumina E-Commerce
 
-A production-oriented full-stack e-commerce application built using Next.js, Express.js, PostgreSQL, Docker, Terraform, and AWS.
+A production-oriented full-stack e-commerce application built using **Next.js, Express.js, PostgreSQL, Docker, Terraform, and AWS**.
 
-Project Highlights
-Full-stack e-commerce application
-Containerized using Docker and Docker Compose
-Migrated database from SQLite to PostgreSQL
-Infrastructure written using Terraform
-Production-oriented AWS architecture
-CI/CD pipeline designed using GitHub Actions
-AWS Infrastructure
+---
 
-I first created and configured the AWS resources manually through the AWS Management Console to understand how each AWS service works and how they integrate.
+##  Project Highlights
 
-After understanding the architecture, I recreated the same infrastructure using Terraform as Infrastructure as Code (IaC) practice.
+- **Full-Stack Architecture**: Modern frontend built with Next.js & Tailwind CSS, powered by an Express.js & Prisma backend.
+- **Containerized Deployment**: Fully containerized using Docker and Docker Compose for local development and cloud production.
+- **Database Migration**: Seamlessly migrated from SQLite to PostgreSQL with Prisma ORM.
+- **Infrastructure as Code (IaC)**: Complete AWS cloud infrastructure provisioned using Terraform.
+- **Production-Oriented AWS Cloud**: Multi-AZ VPC architecture with ALB, ECS Fargate, and Amazon RDS PostgreSQL.
+- **Automated CI/CD**: Automated build, test, and containerization workflow via GitHub Actions.
 
-The Terraform configuration includes:
+---
 
-VPC
-Public & Private Subnets
-Route Tables
-Security Groups
-IAM
-Amazon ECR
-Amazon ECS
-Application Load Balancer (ALB)
-Amazon RDS (PostgreSQL)
+## System & Infrastructure Architecture
 
-Note: Services such as ALB, ECS, and RDS incur ongoing AWS charges. Therefore, the complete Terraform infrastructure is included in this repository, but those resources are not kept continuously deployed.
+<p align="center">
+  <img src="docs/images/architecture.png" alt="AWS and Docker Architecture Diagram" width="100%">
+</p>
 
-Architecture
+---
 
-                    Internet
-                        │
-                Internet Gateway
-                        │
-                 Public Route Table
-                        │
-          ┌─────────────┴─────────────┐
-          │                           │
-   Public Subnet A             Public Subnet B
-          │                           │
-          └─────────────┬─────────────┘
-                        │
-          Application Load Balancer
-                        │
-                 Amazon ECS Service
-                        │
-          ┌─────────────┴─────────────┐
-          │                           │
-   Frontend Container         Backend Container
-      (Next.js)             (Express + Prisma)
-                        │
-                        ▼
-                Amazon RDS PostgreSQL
+##  AWS Infrastructure Details
 
+I first created and configured the AWS resources manually through the AWS Management Console to understand service integration and networking. After validating the design, I codified the complete infrastructure using **Terraform**.
 
+### Provisioned Terraform Resources
 
-Docker Architecture
-Browser
-    │
-    ▼
-Frontend Container (Next.js)
-    │
-    ▼
-Backend Container (Express.js)
-    │
-    ▼
-PostgreSQL Container
+- **VPC**: `10.0.0.0/16` custom VPC
+- **Subnets**: Public & Private subnets across multiple Availability Zones
+- **Networking**: Internet Gateway, NAT Gateway, Public & Private Route Tables
+- **Security & Access**: Security Groups and IAM Roles/Policies
+- **Container Registry & Management**: Amazon ECR & Amazon ECS (Fargate)
+- **Load Balancing**: Application Load Balancer (ALB)
+- **Database**: Multi-AZ Amazon RDS (PostgreSQL)
 
-Run locally:
+> **Note:** Services such as ALB, ECS, and RDS incur ongoing AWS charges. Therefore, the complete Terraform configuration is included in the `terraform/` directory, but resources are destroyed after testing to optimize cloud costs.
 
+---
+
+## ▶️ Run Locally
+
+Run the entire application stack (Frontend, Backend, PostgreSQL) locally using Docker Compose:
+
+```bash
 docker compose up --build
+```
 
+- **Frontend**: `http://localhost:3000`
+- **Backend API**: `http://localhost:5000`
+- **PostgreSQL**: `localhost:5432`
 
-Tech Stack
+---
 
-Frontend
+## 🛠️ Tech Stack
 
-Next.js
-React
-TypeScript
-Tailwind CSS
+### Frontend
+- **Framework**: Next.js 16 (App Router, Turbopack)
+- **UI Components**: React 19, Tailwind CSS v4, Lucide Icons, Framer Motion
+- **State & Data Fetching**: Zustand, TanStack React Query, Axios
 
-Backend
+### Backend
+- **Runtime & Server**: Node.js, Express.js (TypeScript)
+- **ORM & Database**: Prisma ORM, PostgreSQL
+- **Security & Auth**: JWT, bcryptjs, CORS, Helmet
 
-Express.js
-Prisma ORM
-PostgreSQL
-JWT Authentication
+### DevOps & Cloud
+- **Containers**: Docker, Docker Compose
+- **Infrastructure as Code**: Terraform
+- **Cloud Provider**: AWS (VPC, ECS, ALB, RDS, ECR, IAM, IGW)
+- **CI/CD**: GitHub Actions
 
-DevOps & Cloud
+---
 
-Docker
-Docker Compose
-Terraform
-AWS
-GitHub Actions
-CI/CD Pipeline
-Developer Push
+## 🔄 CI/CD Pipeline Workflow
+
+```
+Developer Push (main/master)
         │
         ▼
 GitHub Repository
         │
         ▼
-GitHub Actions
+GitHub Actions CI
         │
-        ├── Install Dependencies
-        ├── Build Frontend
-        ├── Build Backend
-        ├── Build Docker Images
-        └── Ready for AWS Deployment
+        ├── 1. Setup Node.js & Install Dependencies
+        ├── 2. Generate Prisma Client
+        ├── 3. Build Backend (npm run build:backend)
+        ├── 4. Build Frontend (npm run build:frontend)
+        ├── 5. Validate Terraform (terraform validate)
+        └── 6. Build Docker Images
+```
