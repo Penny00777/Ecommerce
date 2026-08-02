@@ -6,8 +6,10 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "node -e \"if (process.platform === 'linux' && process.arch === 'x64') { try { require.resolve('lightningcss-linux-x64-gnu') } catch { require('child_process').execSync('npm install --no-save lightningcss-linux-x64-gnu', { stdio: 'inherit' }) } }\""
   },
+
   "dependencies": {
     "@base-ui/react": "^1.6.0",
     "@hookform/resolvers": "^5.4.0",
@@ -38,5 +40,10 @@
     "eslint-config-next": "16.2.10",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "optionalDependencies": {
+    "lightningcss": "1.32.0",
+    "lightningcss-linux-x64-gnu": "1.32.0",
+    "lightningcss-win32-x64-msvc": "1.32.0"
   }
 }
