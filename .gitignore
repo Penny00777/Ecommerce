@@ -43,3 +43,11 @@ next-env.d.ts
 # sqlite local database
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
+
+# terraform
+.terraform/
+
+# build output
+dist/
+backend/dist/
+

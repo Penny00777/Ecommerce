@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { createProductSchema, updateProductSchema } from "../validators/product.validator";
+import { getRouteParam } from "../utils/params";
 
 // GET /api/products
 // Optional Queries: category (slug), search (name/description), page (defaults to 1)
@@ -75,7 +76,7 @@ export const getProducts = async (req: Request, res: Response) => {
 // GET /api/products/:slug
 export const getProductBySlug = async (req: Request, res: Response) => {
   try {
-    const { slug } = req.params;
+    const slug = getRouteParam(req.params, "slug");
 
     const product = await prisma.product.findUnique({
       where: { slug },
@@ -164,7 +165,7 @@ export const createProduct = async (req: Request, res: Response) => {
 // PUT /api/products/:id (Admin Only)
 export const updateProduct = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
     const validated = updateProductSchema.parse(req.body);
 
     const product = await prisma.product.findUnique({ where: { id } });
@@ -210,7 +211,7 @@ export const updateProduct = async (req: Request, res: Response) => {
 // DELETE /api/products/:id (Admin Only)
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) {

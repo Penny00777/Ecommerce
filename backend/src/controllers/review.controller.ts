@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { createReviewSchema } from "../validators/review.validator";
+import { getRouteParam } from "../utils/params";
 
 // POST /api/reviews/:productId (Add Review)
 export const addReview = async (req: AuthenticatedRequest, res: Response) => {
@@ -10,7 +11,7 @@ export const addReview = async (req: AuthenticatedRequest, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { productId } = req.params;
+    const productId = getRouteParam(req.params, "productId");
     const validated = createReviewSchema.parse(req.body);
 
     // Verify product exists
@@ -79,7 +80,7 @@ export const addReview = async (req: AuthenticatedRequest, res: Response) => {
 // GET /api/reviews/:productId (Get Product Reviews)
 export const getProductReviews = async (req: Request, res: Response) => {
   try {
-    const { productId } = req.params;
+    const productId = getRouteParam(req.params, "productId");
 
     const reviews = await prisma.review.findMany({
       where: { productId },
@@ -116,7 +117,7 @@ export const deleteReview = async (req: AuthenticatedRequest, res: Response) => 
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const review = await prisma.review.findUnique({
       where: { id },

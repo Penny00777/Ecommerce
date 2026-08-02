@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { createOrderSchema } from "../validators/order.validator";
+import { getRouteParam } from "../utils/params";
 
 // POST /api/orders (Create Order)
 export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
@@ -165,7 +166,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response) => 
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const order = await prisma.order.findUnique({
       where: { id },
@@ -219,7 +220,7 @@ export const cancelOrder = async (req: AuthenticatedRequest, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const order = await prisma.order.findUnique({
       where: { id },

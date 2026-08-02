@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { createCategorySchema, updateCategorySchema } from "../validators/category.validator";
+import { getRouteParam } from "../utils/params";
 
 // GET /api/categories
 export const getCategories = async (req: Request, res: Response) => {
@@ -53,7 +54,7 @@ export const createCategory = async (req: Request, res: Response) => {
 // PUT /api/categories/:id (Admin Only)
 export const updateCategory = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
     const validated = updateCategorySchema.parse(req.body);
 
     const category = await prisma.category.findUnique({ where: { id } });
@@ -90,7 +91,7 @@ export const updateCategory = async (req: Request, res: Response) => {
 // DELETE /api/categories/:id (Admin Only)
 export const deleteCategory = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const category = await prisma.category.findUnique({ where: { id } });
     if (!category) {

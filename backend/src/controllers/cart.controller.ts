@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { addToCartSchema, updateCartItemSchema } from "../validators/cart.validator";
+import { getRouteParam } from "../utils/params";
 
 // Helper to get or create cart
 const getOrCreateCart = async (userId: string) => {
@@ -131,7 +132,7 @@ export const updateCartItem = async (req: AuthenticatedRequest, res: Response) =
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { productId } = req.params; // we use productId to match frontend operations
+    const productId = getRouteParam(req.params, "productId");
     const validated = updateCartItemSchema.parse(req.body);
 
     const cart = await getOrCreateCart(userId);
@@ -177,7 +178,7 @@ export const removeCartItem = async (req: AuthenticatedRequest, res: Response) =
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { productId } = req.params;
+    const productId = getRouteParam(req.params, "productId");
     const cart = await getOrCreateCart(userId);
 
     const item = await prisma.cartItem.findUnique({

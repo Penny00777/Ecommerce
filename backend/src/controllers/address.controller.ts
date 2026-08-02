@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { createAddressSchema, updateAddressSchema } from "../validators/address.validator";
+import { getRouteParam } from "../utils/params";
 
 // GET /api/addresses
 export const getAddresses = async (req: AuthenticatedRequest, res: Response) => {
@@ -62,7 +63,7 @@ export const updateAddress = async (req: AuthenticatedRequest, res: Response) =>
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
     const validated = updateAddressSchema.parse(req.body);
 
     const address = await prisma.address.findUnique({
@@ -100,7 +101,7 @@ export const deleteAddress = async (req: AuthenticatedRequest, res: Response) =>
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { id } = req.params;
+    const id = getRouteParam(req.params, "id");
 
     const address = await prisma.address.findUnique({
       where: { id },

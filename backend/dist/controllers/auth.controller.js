@@ -8,13 +8,13 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const prisma_1 = require("../lib/prisma");
 const errors_1 = require("../utils/errors");
 const jwt_1 = require("../utils/jwt");
-const shared_1 = require("shared");
+const shared_1 = require("../lib/shared");
 const COOKIE_NAME = "jid";
 const setRefreshCookie = (res, token) => {
     res.cookie(COOKIE_NAME, token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 };
@@ -22,7 +22,7 @@ const mapToUserDTO = (user) => {
     return {
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: `${user.firstName} ${user.lastName}`.trim(),
         role: user.role,
         isVerified: user.isVerified,
         createdAt: user.createdAt.toISOString(),
@@ -31,23 +31,30 @@ const mapToUserDTO = (user) => {
 const register = async (req, res) => {
     try {
         const validated = shared_1.registerSchema.parse(req.body);
+        const email = validated.email.toLowerCase().trim();
         const existingUser = await prisma_1.prisma.user.findUnique({
-            where: { email: validated.email },
+            where: { email },
         });
         if (existingUser) {
             throw new errors_1.AppError("Email is already registered", 400);
         }
         const passwordHash = await bcryptjs_1.default.hash(validated.password, 12);
+        const name = validated.name || "";
+        const [firstName, ...lastNames] = name.trim().split(" ");
+        const lastName = lastNames.join(" ") || "";
         const user = await prisma_1.prisma.user.create({
             data: {
-                email: validated.email,
+                email,
                 passwordHash,
-                name: validated.name,
+                firstName: firstName || "User",
+                lastName: lastName || "",
+                isVerified: true,
             },
         });
         const payload = { userId: user.id, role: user.role };
         const accessToken = (0, jwt_1.generateAccessToken)(payload);
         const refreshToken = (0, jwt_1.generateRefreshToken)(payload);
+        await prisma_1.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
         await prisma_1.prisma.refreshToken.create({
             data: {
                 token: refreshToken,
@@ -72,8 +79,9 @@ exports.register = register;
 const login = async (req, res) => {
     try {
         const validated = shared_1.loginSchema.parse(req.body);
+        const email = validated.email.toLowerCase().trim();
         const user = await prisma_1.prisma.user.findUnique({
-            where: { email: validated.email },
+            where: { email },
         });
         if (!user) {
             throw new errors_1.AppError("Invalid email or password", 401);
@@ -85,6 +93,7 @@ const login = async (req, res) => {
         const payload = { userId: user.id, role: user.role };
         const accessToken = (0, jwt_1.generateAccessToken)(payload);
         const refreshToken = (0, jwt_1.generateRefreshToken)(payload);
+        await prisma_1.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
         await prisma_1.prisma.refreshToken.create({
             data: {
                 token: refreshToken,
@@ -174,13 +183,14 @@ exports.refresh = refresh;
 const forgotPassword = async (req, res) => {
     try {
         const validated = shared_1.forgotPasswordSchema.parse(req.body);
+        const email = validated.email.toLowerCase().trim();
         const user = await prisma_1.prisma.user.findUnique({
-            where: { email: validated.email },
+            where: { email },
         });
+        let resetLink;
         if (user) {
-            // Mock reset token creation
-            const resetToken = Math.random().toString(36).substring(2, 15);
-            const resetTokenExpires = new Date(Date.now() + 3600000); // 1 hour
+            const resetToken = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+            const resetTokenExpires = new Date(Date.now() + 3600000);
             await prisma_1.prisma.user.update({
                 where: { id: user.id },
                 data: {
@@ -188,14 +198,17 @@ const forgotPassword = async (req, res) => {
                     resetTokenExpires,
                 },
             });
-            // Production would send email. We mock print in console.
-            console.log(`[MOCK EMAIL] Password Reset Link: http://localhost:3000/reset-password?token=${resetToken}`);
+            resetLink = `http://localhost:3000/reset-password?token=${resetToken}`;
+            console.log(`[MOCK EMAIL] Password Reset Link: ${resetLink}`);
         }
-        // Always return 200 to prevent user enumeration attacks
-        return res.status(200).json({
+        const responseBody = {
             success: true,
             message: "If the email is registered, a password reset link has been generated.",
-        });
+        };
+        if (user && process.env.NODE_ENV === "development" && resetLink) {
+            responseBody.resetLink = resetLink;
+        }
+        return res.status(200).json(responseBody);
     }
     catch (error) {
         if (error.name === "ZodError") {

@@ -27,7 +27,7 @@ router.get("/me", auth_middleware_1.authenticate, async (req, res) => {
         return res.status(200).json({
             id: user.id,
             email: user.email,
-            name: user.name,
+            name: `${user.firstName} ${user.lastName}`.trim(),
             role: user.role,
             isVerified: user.isVerified,
             createdAt: user.createdAt.toISOString(),

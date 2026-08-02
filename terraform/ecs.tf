@@ -22,9 +22,9 @@ resource "aws_cloudwatch_log_group" "backend" {
 
 resource "aws_ecs_task_definition" "backend" {
 
-  family                   = "backend"
+  family = "backend"
 
-  network_mode             = "awsvpc"
+  network_mode = "awsvpc"
 
   requires_compatibilities = ["FARGATE"]
 
@@ -36,7 +36,7 @@ resource "aws_ecs_task_definition" "backend" {
 
   container_definitions = jsonencode([
     {
-      name  = "backend"
+      name = "backend"
 
       image = "<ACCOUNT_ID>.dkr.ecr.${var.aws_region}.amazonaws.com/backend:latest"
 
@@ -66,9 +66,9 @@ resource "aws_ecs_task_definition" "backend" {
 
 resource "aws_ecs_task_definition" "frontend" {
 
-  family                   = "frontend"
+  family = "frontend"
 
-  network_mode             = "awsvpc"
+  network_mode = "awsvpc"
 
   requires_compatibilities = ["FARGATE"]
 
@@ -80,7 +80,7 @@ resource "aws_ecs_task_definition" "frontend" {
 
   container_definitions = jsonencode([
     {
-      name  = "frontend"
+      name = "frontend"
 
       image = "<ACCOUNT_ID>.dkr.ecr.${var.aws_region}.amazonaws.com/frontend:latest"
 
@@ -110,9 +110,9 @@ resource "aws_ecs_task_definition" "frontend" {
 
 resource "aws_ecs_service" "backend" {
 
-  name            = "backend"
+  name = "backend"
 
-  cluster         = aws_ecs_cluster.main.id
+  cluster = aws_ecs_cluster.main.id
 
   task_definition = aws_ecs_task_definition.backend.arn
 
