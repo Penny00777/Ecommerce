@@ -82,6 +82,9 @@ model Product {
   cartItems     CartItem[]
   orderItems    OrderItem[]
   reviews       Review[]
+
+  @@index([categoryId])
+  @@index([name])
 }
 
 model Cart {
@@ -122,6 +125,9 @@ model Order {
   items         OrderItem[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model OrderItem {
@@ -134,6 +140,9 @@ model OrderItem {
   price     Float
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 model Address {
@@ -148,6 +157,8 @@ model Address {
   postalCode String
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Review {
@@ -162,4 +173,6 @@ model Review {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, productId])
+  @@index([productId])
+  @@index([userId])
 }

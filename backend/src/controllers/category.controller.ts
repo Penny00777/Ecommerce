@@ -3,24 +3,45 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { createCategorySchema, updateCategorySchema } from "../validators/category.validator";
 import { getRouteParam } from "../utils/params";
+import { redisClient } from "../lib/redis";
 
-// GET /api/categories
 export const getCategories = async (req: Request, res: Response) => {
   try {
+    const cacheKey = "categories:all";
+    try {
+      if (redisClient.isReady) {
+        const cachedCategories = await redisClient.get(cacheKey);
+        if (cachedCategories) {
+          return res.status(200).json(JSON.parse(cachedCategories));
+        }
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
     const categories = await prisma.category.findMany({
       orderBy: { name: "asc" },
     });
 
-    return res.status(200).json({
+    const responseData = {
       success: true,
       categories,
-    });
+    };
+
+    try {
+      if (redisClient.isReady) {
+        await redisClient.setEx(cacheKey, 3600, JSON.stringify(responseData));
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
+    return res.status(200).json(responseData);
   } catch (error) {
     handleError(error, res);
   }
 };
 
-// POST /api/categories (Admin Only)
 export const createCategory = async (req: Request, res: Response) => {
   try {
     const validated = createCategorySchema.parse(req.body);
@@ -39,6 +60,14 @@ export const createCategory = async (req: Request, res: Response) => {
       },
     });
 
+    try {
+      if (redisClient.isReady) {
+        await redisClient.del("categories:all");
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
     return res.status(201).json({
       success: true,
       category,
@@ -51,7 +80,6 @@ export const createCategory = async (req: Request, res: Response) => {
   }
 };
 
-// PUT /api/categories/:id (Admin Only)
 export const updateCategory = async (req: Request, res: Response) => {
   try {
     const id = getRouteParam(req.params, "id");
@@ -76,6 +104,14 @@ export const updateCategory = async (req: Request, res: Response) => {
       data: validated,
     });
 
+    try {
+      if (redisClient.isReady) {
+        await redisClient.del("categories:all");
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
     return res.status(200).json({
       success: true,
       category: updated,
@@ -88,7 +124,6 @@ export const updateCategory = async (req: Request, res: Response) => {
   }
 };
 
-// DELETE /api/categories/:id (Admin Only)
 export const deleteCategory = async (req: Request, res: Response) => {
   try {
     const id = getRouteParam(req.params, "id");
@@ -99,6 +134,14 @@ export const deleteCategory = async (req: Request, res: Response) => {
     }
 
     await prisma.category.delete({ where: { id } });
+
+    try {
+      if (redisClient.isReady) {
+        await redisClient.del("categories:all");
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
 
     return res.status(200).json({
       success: true,

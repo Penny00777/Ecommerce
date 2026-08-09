@@ -3,15 +3,26 @@ import { prisma } from "../lib/prisma";
 import { AppError, handleError } from "../utils/errors";
 import { createProductSchema, updateProductSchema } from "../validators/product.validator";
 import { getRouteParam } from "../utils/params";
+import { redisClient } from "../lib/redis";
 
-// GET /api/products
-// Optional Queries: category (slug), search (name/description), page (defaults to 1)
 export const getProducts = async (req: Request, res: Response) => {
   try {
     const { category, search, page = "1", limit: limitQuery } = req.query;
     const limit = Math.min(parseInt(limitQuery as string, 10) || 9, 24);
     const pageNum = parseInt(page as string, 10) || 1;
     const skip = (pageNum - 1) * limit;
+
+    const cacheKey = `products:all:${category || "all"}:${search || "none"}:page${pageNum}:limit${limit}`;
+    try {
+      if (redisClient.isReady) {
+        const cachedProducts = await redisClient.get(cacheKey);
+        if (cachedProducts) {
+          return res.status(200).json(JSON.parse(cachedProducts));
+        }
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
 
     const where: any = {};
 
@@ -45,7 +56,7 @@ export const getProducts = async (req: Request, res: Response) => {
 
     const totalPages = Math.ceil(totalCount / limit);
 
-    return res.status(200).json({
+    const responseData = {
       success: true,
       products: products.map((p) => ({
         id: p.id,
@@ -57,7 +68,7 @@ export const getProducts = async (req: Request, res: Response) => {
         category: p.category.slug,
         image: p.imageUrl,
         rating: p.rating,
-        reviewsCount: 0, // Computed dynamically in review endpoints or static placeholder
+        reviewsCount: 0,
         inStock: p.stock > 0,
         stock: p.stock,
       })),
@@ -67,16 +78,37 @@ export const getProducts = async (req: Request, res: Response) => {
         totalCount,
         totalPages,
       },
-    });
+    };
+
+    try {
+      if (redisClient.isReady) {
+        await redisClient.setEx(cacheKey, 300, JSON.stringify(responseData));
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
+    return res.status(200).json(responseData);
   } catch (error) {
     handleError(error, res);
   }
 };
 
-// GET /api/products/:slug
 export const getProductBySlug = async (req: Request, res: Response) => {
   try {
     const slug = getRouteParam(req.params, "slug");
+
+    const cacheKey = `product:${slug}`;
+    try {
+      if (redisClient.isReady) {
+        const cachedProduct = await redisClient.get(cacheKey);
+        if (cachedProduct) {
+          return res.status(200).json(JSON.parse(cachedProduct));
+        }
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
 
     const product = await prisma.product.findUnique({
       where: { slug },
@@ -91,7 +123,7 @@ export const getProductBySlug = async (req: Request, res: Response) => {
       throw new AppError("Product not found", 404);
     }
 
-    return res.status(200).json({
+    const responseData = {
       success: true,
       product: {
         id: product.id,
@@ -103,22 +135,30 @@ export const getProductBySlug = async (req: Request, res: Response) => {
         category: product.category.slug,
         image: product.imageUrl,
         rating: product.rating,
-        reviewsCount: 0, // reviews count can be calculated below or left as 0
+        reviewsCount: 0,
         inStock: product.stock > 0,
         stock: product.stock,
       },
-    });
+    };
+
+    try {
+      if (redisClient.isReady) {
+        await redisClient.setEx(cacheKey, 600, JSON.stringify(responseData));
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
+    return res.status(200).json(responseData);
   } catch (error) {
     handleError(error, res);
   }
 };
 
-// POST /api/products (Admin Only)
 export const createProduct = async (req: Request, res: Response) => {
   try {
     const validated = createProductSchema.parse(req.body);
 
-    // Generate slug from name
     const slug = validated.name
       .toLowerCase()
       .trim()
@@ -126,7 +166,6 @@ export const createProduct = async (req: Request, res: Response) => {
       .replace(/[\s_-]+/g, "-")
       .replace(/^-+|-+$/g, "");
 
-    // Check slug collision
     const existing = await prisma.product.findUnique({ where: { slug } });
     if (existing) {
       throw new AppError("A product with a similar name already exists", 400);
@@ -150,6 +189,15 @@ export const createProduct = async (req: Request, res: Response) => {
       },
     });
 
+    try {
+      if (redisClient.isReady) {
+        const keys = await redisClient.keys("products:all:*");
+        if (keys.length > 0) await redisClient.del(keys);
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
     return res.status(201).json({
       success: true,
       product,
@@ -162,7 +210,6 @@ export const createProduct = async (req: Request, res: Response) => {
   }
 };
 
-// PUT /api/products/:id (Admin Only)
 export const updateProduct = async (req: Request, res: Response) => {
   try {
     const id = getRouteParam(req.params, "id");
@@ -196,6 +243,19 @@ export const updateProduct = async (req: Request, res: Response) => {
       },
     });
 
+    try {
+      if (redisClient.isReady) {
+        const keys = await redisClient.keys("products:all:*");
+        if (keys.length > 0) await redisClient.del(keys);
+        await redisClient.del(`product:${product.slug}`);
+        if (slug !== product.slug) {
+          await redisClient.del(`product:${slug}`);
+        }
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
+
     return res.status(200).json({
       success: true,
       product: updatedProduct,
@@ -208,7 +268,6 @@ export const updateProduct = async (req: Request, res: Response) => {
   }
 };
 
-// DELETE /api/products/:id (Admin Only)
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
     const id = getRouteParam(req.params, "id");
@@ -219,6 +278,16 @@ export const deleteProduct = async (req: Request, res: Response) => {
     }
 
     await prisma.product.delete({ where: { id } });
+
+    try {
+      if (redisClient.isReady) {
+        const keys = await redisClient.keys("products:all:*");
+        if (keys.length > 0) await redisClient.del(keys);
+        await redisClient.del(`product:${product.slug}`);
+      }
+    } catch (err) {
+      console.error("Redis error:", err);
+    }
 
     return res.status(200).json({
       success: true,

@@ -4,6 +4,7 @@ import { AppError, handleError } from "../utils/errors";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { createOrderSchema } from "../validators/order.validator";
 import { getRouteParam } from "../utils/params";
+import { publishMessage } from "../lib/rabbitmq";
 
 // POST /api/orders (Create Order)
 export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
@@ -101,6 +102,14 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
       });
 
       return newOrder;
+    });
+
+    // Publish event to RabbitMQ
+    await publishMessage("order_notifications", {
+      orderId: order.id,
+      userId: order.userId,
+      total: order.total,
+      status: order.status,
     });
 
     return res.status(201).json({
